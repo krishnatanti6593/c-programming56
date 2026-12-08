@@ -1,0 +1,221 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_SEATS 50
+#define FILE_NAME "reservations.dat"
+
+typedef struct {
+    int pnr;
+    char name[50];
+    int age;
+    char train[50];
+    int seat;
+    float fare;
+} Passenger;
+
+void bookTicket();
+void cancelTicket();
+void searchTicket();
+void displayTickets();
+
+int generatePNR() {
+    static int pnr = 1000;
+    return ++pnr;
+}
+
+void bookTicket() {
+    FILE *fp;
+    Passenger p;
+    int occupied[MAX_SEATS] = {0};
+    int seat;
+
+    fp = fopen(FILE_NAME, "ab+");
+
+    if (fp == NULL) {
+        printf("File error!\n");
+        return;
+    }
+
+    printf("\nEnter passenger name: ");
+    scanf(" %49[^\n]", p.name);
+
+    printf("Enter age: ");
+    scanf("%d", &p.age);
+
+    if (p.age <= 0 || p.age > 120) {
+        printf("Invalid age!\n");
+        fclose(fp);
+        return;
+    }
+
+    strcpy(p.train, "Express 101");
+    p.fare = 500;
+
+    rewind(fp);
+
+    Passenger temp;
+
+    while (fread(&temp, sizeof(Passenger), 1, fp)) {
+        if (temp.seat >= 1 && temp.seat <= MAX_SEATS)
+            occupied[temp.seat - 1] = 1;
+    }
+
+    printf("\nAvailable seats:\n");
+
+    for (int i = 0; i < MAX_SEATS; i++) {
+        if (!occupied[i])
+            printf("%d ", i + 1);
+    }
+
+    printf("\nChoose seat number: ");
+    scanf("%d", &seat);
+
+    if (seat < 1 || seat > MAX_SEATS || occupied[seat - 1]) {
+        printf("Seat unavailable!\n");
+        fclose(fp);
+        return;
+    }
+
+    p.seat = seat;
+    p.pnr = generatePNR();
+
+    fseek(fp, 0, SEEK_END);
+    fwrite(&p, sizeof(Passenger), 1, fp);
+
+    printf("\n===== TICKET BOOKED =====\n");
+    printf("Passenger: %s\n", p.name);
+    printf("PNR: %d\n", p.pnr);
+    printf("Seat: %d\n", p.seat);
+    printf("Fare: %.2f\n", p.fare);
+
+    fclose(fp);
+}
+
+void searchTicket() {
+    FILE *fp = fopen(FILE_NAME, "rb");
+    Passenger p;
+    int pnr, found = 0;
+
+    if (fp == NULL) {
+        printf("No records found!\n");
+        return;
+    }
+
+    printf("Enter PNR number: ");
+    scanf("%d", &pnr);
+
+    while (fread(&p, sizeof(Passenger), 1, fp)) {
+        if (p.pnr == pnr) {
+            printf("\nPassenger: %s\n", p.name);
+            printf("Age: %d\n", p.age);
+            printf("Train: %s\n", p.train);
+            printf("Seat: %d\n", p.seat);
+            printf("Fare: %.2f\n", p.fare);
+            found = 1;
+            break;
+        }
+    }
+
+    if (!found)
+        printf("Ticket not found!\n");
+
+    fclose(fp);
+}
+
+void cancelTicket() {
+    FILE *fp, *temp;
+    Passenger p;
+    int pnr, found = 0;
+
+    fp = fopen(FILE_NAME, "rb");
+    temp = fopen("temp.dat", "wb");
+
+    if (fp == NULL || temp == NULL) {
+        printf("File error!\n");
+        if (fp) fclose(fp);
+        if (temp) fclose(temp);
+        return;
+    }
+
+    printf("Enter PNR to cancel: ");
+    scanf("%d", &pnr);
+
+    while (fread(&p, sizeof(Passenger), 1, fp)) {
+        if (p.pnr == pnr) {
+            found = 1;
+            continue;
+        }
+
+        fwrite(&p, sizeof(Passenger), 1, temp);
+    }
+
+    fclose(fp);
+    fclose(temp);
+
+    remove(FILE_NAME);
+    rename("temp.dat", FILE_NAME);
+
+    if (found)
+        printf("Ticket cancelled successfully!\n");
+    else
+        printf("PNR not found!\n");
+}
+
+void displayTickets() {
+    FILE *fp = fopen(FILE_NAME, "rb");
+    Passenger p;
+
+    if (fp == NULL) {
+        printf("No bookings available!\n");
+        return;
+    }
+
+    printf("\n===== ALL BOOKINGS =====\n");
+
+    while (fread(&p, sizeof(Passenger), 1, fp)) {
+        printf("\nPNR: %d", p.pnr);
+        printf("\nName: %s", p.name);
+        printf("\nSeat: %d", p.seat);
+        printf("\nFare: %.2f\n", p.fare);
+    }
+
+    fclose(fp);
+}
+
+int main() {
+    int choice;
+
+    while (1) {
+        printf("\n\n================================");
+        printf("\n RAILWAY RESERVATION SYSTEM");
+        printf("\n================================");
+        printf("\n1. Book Ticket");
+        printf("\n2. Search Ticket");
+        printf("\n3. Cancel Ticket");
+        printf("\n4. Display All Tickets");
+        printf("\n5. Exit");
+
+        printf("\nEnter choice: ");
+
+        if (scanf("%d", &choice) != 1) {
+            printf("Invalid input!\n");
+            break;
+        }
+
+        switch (choice) {
+            case 1: bookTicket(); break;
+            case 2: searchTicket(); break;
+            case 3: cancelTicket(); break;
+            case 4: displayTickets(); break;
+            case 5:
+                printf("System closed.\n");
+                return 0;
+            default:
+                printf("Invalid choice!\n");
+        }
+    }
+
+    return 0;
+}
